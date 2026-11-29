@@ -1,129 +1,164 @@
-//! CLI for sigmaos-ports.
+//! sigmaos-ports — SigmaOS ports tree database CLI
+#![forbid(unsafe_code)]
+//! Backed by `sigmaos_ports::PortsDb`.
+//! DB persists via `PortsDb::save` at `default_db_path()`.
 
-use clap::{Parser, Subcommand, ValueEnum};
 use sigmaos_ports::{default_db_path, Port, PortState, PortsDb};
+use std::env;
 use std::path::PathBuf;
+use std::process::exit;
 
-#[derive(Parser)]
-#[command(name = "sigmaos-ports", about = "SigmaOS ports tree manager")]
-struct Cli {
-    #[arg(long, global = true)]
-    db: Option<PathBuf>,
-    #[command(subcommand)]
-    command: Commands,
+fn db_file() -> PathBuf {
+    default_db_path().unwrap_or_else(|| {
+        let mut p = env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
+        p.push(".local/share/sigmaos/ports/db.json");
+        p
+    })
 }
 
-#[derive(Clone, Copy, ValueEnum)]
-enum StateArg {
-    Available,
-    Building,
-    Installed,
-    Failed,
-}
-
-impl From<StateArg> for PortState {
-    fn from(s: StateArg) -> Self {
-        match s {
-            StateArg::Available => PortState::Available,
-            StateArg::Building => PortState::Building,
-            StateArg::Installed => PortState::Installed,
-            StateArg::Failed => PortState::Failed,
+fn load() -> PortsDb {
+    let path = db_file();
+    if path.exists() {
+        if let Ok(db) = PortsDb::load(&path) {
+            return db;
         }
+    }
+    PortsDb::default()
+}
+
+fn save(db: &PortsDb) -> Result<(), String> {
+    db.save(&db_file()).map_err(|e| e.to_string())
+}
+
+fn parse_state(s: &str) -> Result<PortState, String> {
+    match s.to_lowercase().as_str() {
+        "available" => Ok(PortState::Available),
+        "building" => Ok(PortState::Building),
+        "installed" => Ok(PortState::Installed),
+        "failed" => Ok(PortState::Failed),
+        other => Err(format!("invalid state '{other}'")),
     }
 }
 
-#[derive(Subcommand)]
-enum Commands {
-    /// List categories.
-    Categories,
-    /// List ports in a category.
-    List { category: Option<String> },
-    /// Search ports.
-    Search { query: String },
-    /// Show build plan for a port.
-    Plan { name: String },
-    /// Add a port from a JSON file.
-    Add { file: PathBuf },
-    /// Set port state.
-    State { name: String, state: StateArg },
-    /// List ports by state.
-    ByState { state: StateArg },
-    /// Print database path.
-    Path,
+fn usage() -> ! {
+    eprintln!("usage: sigmaos-ports <command> [args]");
+    eprintln!("commands:");
+    eprintln!("  add <name> <category> <version> <description> [dep,dep...] [license]");
+    eprintln!("  get <name>");
+    eprintln!("  category <cat>");
+    eprintln!("  categories");
+    eprintln!("  plan <name>                   dependency build order");
+    eprintln!("  state <name> <available|building|installed|failed>");
+    eprintln!("  by-state <state>");
+    eprintln!("  search <query>");
+    eprintln!("  path");
+    exit(2);
 }
 
-fn db_path(db: &Option<PathBuf>) -> Result<PathBuf, Box<dyn std::error::Error>> {
-    db.clone()
-        .or_else(default_db_path)
-        .ok_or_else(|| "cannot determine db path".into())
-}
-
-fn load(db: &Option<PathBuf>) -> Result<PortsDb, Box<dyn std::error::Error>> {
-    let p = db_path(db)?;
-    if p.exists() {
-        Ok(PortsDb::load(&p)?)
-    } else {
-        let d = PortsDb::default();
-        d.save(&p)?;
-        Ok(d)
+fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.is_empty() {
+        usage();
     }
-}
-
-fn save(db: &PortsDb, path: &Option<PathBuf>) -> Result<(), Box<dyn std::error::Error>> {
-    db.save(&db_path(path)?)?;
-    Ok(())
-}
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    env_logger::init();
-    let cli = Cli::parse();
-    let mut db = load(&cli.db)?;
-    match cli.command {
-        Commands::Categories => {
-            for c in db.list_categories() {
-                println!("{c}");
-            }
-        }
-        Commands::List { category } => match category {
-            Some(cat) => {
-                if !db.categories.contains(&cat) {
-                    return Err(format!("unknown category: {cat}").into());
+    let mut db = load();
+    let result: Result<(), String> = (|| {
+        match args[0].as_str() {
+            "add" => {
+                if args.len() < 5 {
+                    return Err("usage: sigmaos-ports add <name> <category> <version> <description> [dep,dep...] [license]".into());
                 }
-                for p in db.in_category(&cat) {
-                    println!("{} {} ({:?})", p.name, p.version, p.state);
+                let depends: Vec<String> = args.get(5)
+                    .map(|d| d.split(',').filter(|s| !s.is_empty()).map(String::from).collect())
+                    .unwrap_or_default();
+                let port = Port {
+                    name: args[1].clone(),
+                    category: args[2].clone(),
+                    version: args[3].clone(),
+                    description: args[4].clone(),
+                    depends,
+                    license: args.get(6).cloned().unwrap_or_default(),
+                    state: PortState::Available,
+                    maintainer: String::new(),
+                };
+                db.add(port).map_err(|e| e.to_string())?;
+                save(&db)?;
+                println!("added port '{}'", args[1]);
+            }
+            "get" => {
+                if args.len() != 2 {
+                    return Err("usage: sigmaos-ports get <name>".into());
+                }
+                match db.get(&args[1]) {
+                    Some(p) => {
+                        println!("name: {}", p.name);
+                        println!("category: {}", p.category);
+                        println!("version: {}", p.version);
+                        println!("description: {}", p.description);
+                        println!("state: {:?}", p.state);
+                        println!("depends: {}", p.depends.join(", "));
+                        println!("license: {}", p.license);
+                    }
+                    None => return Err(format!("port '{}' not found", args[1])),
                 }
             }
-            None => {
-                for p in db.ports.values() {
-                    println!("{} {} {} ({:?})", p.category, p.name, p.version, p.state);
+            "category" => {
+                if args.len() != 2 {
+                    return Err("usage: sigmaos-ports category <cat>".into());
+                }
+                for p in db.in_category(&args[1]) {
+                    println!("{} {} [{}]", p.name, p.version, format!("{:?}", p.state));
                 }
             }
-        },
-        Commands::Search { query } => {
-            for p in db.search(&query) {
-                println!("{} {} — {}", p.name, p.version, p.description);
+            "categories" => {
+                for c in db.list_categories() {
+                    println!("{c}");
+                }
             }
-        }
-        Commands::Plan { name } => {
-            for n in db.build_plan(&name)? {
-                println!("{n}");
+            "plan" => {
+                if args.len() != 2 {
+                    return Err("usage: sigmaos-ports plan <name>".into());
+                }
+                for name in db.build_plan(&args[1]).map_err(|e| e.to_string())? {
+                    println!("{name}");
+                }
             }
-        }
-        Commands::Add { file } => {
-            let port: Port = serde_json::from_str(&std::fs::read_to_string(file)?)?;
-            db.add(port)?;
-            save(&db, &cli.db)?;
-        }
-        Commands::State { name, state } => {
-            db.set_state(&name, state.into())?;
-            save(&db, &cli.db)?;
-        }
-        Commands::ByState { state } => {
-            for p in db.by_state(state.into()) {
-                println!("{} {} ({})", p.name, p.version, p.category);
+            "state" => {
+                if args.len() != 3 {
+                    return Err("usage: sigmaos-ports state <name> <state>".into());
+                }
+                db.set_state(&args[1], parse_state(&args[2])?).map_err(|e| e.to_string())?;
+                save(&db)?;
+                println!("{} -> {}", args[1], args[2]);
             }
+            "by-state" => {
+                if args.len() != 2 {
+                    return Err("usage: sigmaos-ports by-state <state>".into());
+                }
+                for p in db.by_state(parse_state(&args[1])?) {
+                    println!("{} {}", p.name, p.version);
+                }
+            }
+            "search" => {
+                if args.len() != 2 {
+                    return Err("usage: sigmaos-ports search <query>".into());
+                }
+                for p in db.search(&args[1]) {
+                    println!("{} — {}", p.name, p.description);
+                }
+            }
+            "path" => println!("{}", db_file().display()),
+            other => return Err(format!("unknown command: {other}")),
         }
-        Commands::Path => println!("{}", db_path(&cli.db)?.display()),
+        Ok(())
+    })();
+    match result {
+        Ok(()) => {}
+        Err(e) => {
+            eprintln!("sigmaos-ports: {e}");
+            if e.starts_with("unknown command") {
+                usage();
+            }
+            exit(1);
+        }
     }
-    Ok(())
 }
