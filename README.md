@@ -18,6 +18,25 @@ Wiki documentation is available in the SigmaOS Wiki Staging repository:
 
 - [SigmaOS Wiki Staging](https://github.com/AaryanSinghChauhan09/sigmaos-wiki-staging#SigmaOS-ports) - Full Wiki documentation for all SigmaOS components
 
+
+## Commands
+
+```sh
+usage: sigmaos-ports <command> [args]
+commands:
+  add <name> <category> <version> <description> [dep,dep...] [license]
+  get <name>
+  category <cat>
+  categories
+  plan <name>                   dependency build order
+  state <name> <available|building|installed|failed>
+  by-state <state>
+  search <query>
+  path
+```
+
+Run `sigmaos-ports --help` (or with no arguments) for usage.
+
 ## See Also
 
 Related SigmaOS **Package Management** repositories:
