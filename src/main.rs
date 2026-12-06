@@ -10,8 +10,11 @@ use std::process::exit;
 
 fn db_file() -> PathBuf {
     default_db_path().unwrap_or_else(|| {
-        let mut p = env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
-        p.push(".local/share/sigmaos/ports/db.json");
+        let mut p = env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+            .unwrap_or_else(|| PathBuf::from("/tmp/.local/share"));
+        p.push("sigmaos/ports/db.json");
         p
     })
 }
@@ -67,8 +70,14 @@ fn main() {
                 if args.len() < 5 {
                     return Err("usage: sigmaos-ports add <name> <category> <version> <description> [dep,dep...] [license]".into());
                 }
-                let depends: Vec<String> = args.get(5)
-                    .map(|d| d.split(',').filter(|s| !s.is_empty()).map(String::from).collect())
+                let depends: Vec<String> = args
+                    .get(5)
+                    .map(|d| {
+                        d.split(',')
+                            .filter(|s| !s.is_empty())
+                            .map(String::from)
+                            .collect()
+                    })
                     .unwrap_or_default();
                 let port = Port {
                     name: args[1].clone(),
@@ -106,7 +115,7 @@ fn main() {
                     return Err("usage: sigmaos-ports category <cat>".into());
                 }
                 for p in db.in_category(&args[1]) {
-                    println!("{} {} [{}]", p.name, p.version, format!("{:?}", p.state));
+                    println!("{} {} [{:?}]", p.name, p.version, p.state);
                 }
             }
             "categories" => {
@@ -126,7 +135,8 @@ fn main() {
                 if args.len() != 3 {
                     return Err("usage: sigmaos-ports state <name> <state>".into());
                 }
-                db.set_state(&args[1], parse_state(&args[2])?).map_err(|e| e.to_string())?;
+                db.set_state(&args[1], parse_state(&args[2])?)
+                    .map_err(|e| e.to_string())?;
                 save(&db)?;
                 println!("{} -> {}", args[1], args[2]);
             }
