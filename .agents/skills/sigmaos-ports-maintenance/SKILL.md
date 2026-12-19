@@ -1,6 +1,6 @@
 ---
 name: sigmaos-ports-maintenance
-description: Maintain SigmaOS-ports (sigmaos): Maintain SigmaOS-ports implementation, tests, security, and SigmaOS fleet parity.
+description: "Maintain SigmaOS-ports (sigmaos): Maintain SigmaOS-ports implementation, tests, security, and SigmaOS fleet parity."
 ---
 
 # SigmaOS-ports Maintenance & Parity Skill
