@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** SigmaOS -ports component
+- **Description:** BSD pkgsrc-style source ports tree — category index, dependency build plans, build-state tracking
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `ports` · Version `0.1.0` · Kind `component` · Category `sigmaos`
 - **Declared Maturity:** `Unspecified` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No
