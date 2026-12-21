@@ -1,6 +1,6 @@
 [component]
 name = "ports"
-description = "see docs/FUTURE_PLAN_DISTROS.md in the main"
+description = "BSD pkgsrc-style source ports tree — category index, dependency build plans, build-state tracking"
 id = "sigmaos-ports"
 kind = "component"
 license = "GPL-3.0-or-later"

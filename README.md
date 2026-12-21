@@ -1,7 +1,6 @@
 # SigmaOS-ports
 
-SigmaOS component: **ports** — see docs/FUTURE_PLAN_DISTROS.md in the main
-SigmaOS repository for rationale.
+BSD pkgsrc-style source ports tree — category index, dependency build plans, build-state tracking
 
 ## Structure
 
