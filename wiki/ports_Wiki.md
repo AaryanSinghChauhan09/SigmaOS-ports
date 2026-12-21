@@ -1,6 +1,6 @@
 # SigmaOS-ports Component Wiki
 
-SigmaOS SigmaOS-ports component
+BSD pkgsrc-style source ports tree — category index, dependency build plans, build-state tracking
 
 ## Overview
 
