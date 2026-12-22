@@ -3,7 +3,7 @@ name = "sigmaos-ports"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS ports tree manager (categories, build queue, dependency tracking)"
+description = "BSD pkgsrc-style source ports tree — category index, dependency build plans, build-state tracking"
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
