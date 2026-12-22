@@ -6,7 +6,7 @@ BSD pkgsrc-style source ports tree — category index, dependency build plans, b
 
 SigmaOS-ports is a SigmaOS component. **Kind:** component · **Category:** sigmaos
 
-**Provides:** (none declared)
+**Provides:** `sigmaos-ports`
 
 **Depends on:** (none)
 
