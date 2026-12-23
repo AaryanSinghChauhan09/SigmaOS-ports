@@ -1,5 +1,5 @@
 [component]
-name = "ports"
+name = "SigmaOS-ports"
 description = "BSD pkgsrc-style source ports tree — category index, dependency build plans, build-state tracking"
 id = "sigmaos-ports"
 kind = "component"
